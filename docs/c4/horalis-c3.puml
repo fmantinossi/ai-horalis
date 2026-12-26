@@ -1,0 +1,56 @@
+@startuml horalis-c3
+!include <C4/C4_Component>
+
+LAYOUT_TOP_DOWN()
+title Horalis - C3 - Componentes da aplicação (estado atual)
+
+Container(nginx, "Servidor web", "nginx 1.27")
+ContainerDb(postgres, "Banco de dados", "PostgreSQL 16")
+ContainerDb(redis, "Redis", "Redis 7")
+ContainerDb(s3, "Anexos", "Amazon S3")
+System_Ext(sentry, "Sentry", "Monitoramento de erros")
+
+Container_Boundary(app, "Aplicação (PHP 8.2 FPM, Laravel 10)") {
+    Component(login, "Login do painel", "LoginController, guard web", "Abre e encerra a sessão da equipe")
+    Component(auth_api, "Token da API", "AuthController, Sanctum", "Autentica o paciente e emite o token")
+    Component(tenancy, "Identificação da clínica", "IdentificarTenant, TenantContext", "Define a clínica pelo usuário ou dono do token")
+    Component(painel, "Controllers do painel", "Laravel, Blade", "Agenda, agendamentos, pacientes, profissionais, anexos e lista de espera")
+    Component(api, "Controllers da API v1", "Laravel, JSON", "Horários livres e agendamentos do paciente")
+    Component(disponibilidade, "Disponibilidade", "App\\Agenda", "Horários livres, conflitos, bloqueios e feriados")
+    Component(anexos, "Armazenamento de anexos", "App\\Anexos", "Grava no S3 e gera URL de 10 minutos")
+    Component(hash, "Hash de CPF", "App\\Criptografia", "HMAC-SHA256 para a busca")
+    Component(eventos, "Evento de status e listeners", "Laravel Events, síncrono", "Registra a mudança em log e marca a lista de espera")
+    Component(models, "Models", "Eloquent, BelongsToTenant", "Escopo por tenant_id e criptografia de campos")
+    Component(erros, "Tratamento de exceções", "Handler, sentry-laravel", "Reporta exceções")
+}
+
+Rel(nginx, login, "Login e logout", "FastCGI")
+Rel(nginx, auth_api, "POST /api/v1/auth/token", "FastCGI")
+Rel(nginx, tenancy, "Rotas autenticadas", "FastCGI")
+Rel(tenancy, painel, "Libera a requisição")
+Rel(tenancy, api, "Libera a requisição")
+
+Rel(login, models, "Confere credenciais")
+Rel(login, redis, "Grava a sessão", "RESP")
+Rel(auth_api, models, "Confere paciente e cria token")
+Rel(auth_api, tenancy, "Define a clínica pelo slug")
+
+Rel(painel, disponibilidade, "Verifica bloqueio e conflito")
+Rel(api, disponibilidade, "Calcula horários livres")
+Rel(painel, anexos, "Envia e baixa")
+Rel(painel, hash, "Busca por CPF")
+Rel(painel, models, "Lê e grava")
+Rel(api, models, "Lê e grava")
+Rel(models, tenancy, "Consulta a clínica atual")
+Rel(models, hash, "Atualiza cpf_hash")
+Rel(models, eventos, "Dispara ao mudar o status")
+Rel(eventos, models, "Marca a lista de espera")
+Rel(disponibilidade, models, "Consulta agenda")
+Rel(anexos, models, "Registra o anexo")
+
+Rel(models, postgres, "Lê e grava", "SQL")
+Rel(anexos, s3, "Grava e assina URLs", "API S3")
+Rel(erros, sentry, "Envia erros", "HTTPS")
+
+SHOW_LEGEND()
+@enduml

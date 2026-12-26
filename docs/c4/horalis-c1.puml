@@ -1,0 +1,27 @@
+@startuml horalis-c1
+!include <C4/C4_Context>
+
+LAYOUT_TOP_DOWN()
+title Horalis - C1 - Contexto (estado atual)
+
+Person(equipe, "Equipe da clínica", "Recepção, profissionais e administradores")
+Person(paciente, "Paciente", "Marca consultas e recebe lembretes")
+
+System(horalis, "Horalis", "Agendamento para clínicas: painel web, API do app e lembretes de consulta")
+
+System_Ext(app_paciente, "App do paciente", "Aplicativo móvel, fora deste repositório")
+System_Ext(whatsapp, "WhatsApp Cloud API", "Meta. Canal principal dos lembretes")
+System_Ext(twilio, "Twilio", "SMS. Fallback dos lembretes")
+System_Ext(sentry, "Sentry", "Monitoramento de erros")
+
+Rel(equipe, horalis, "Gerencia agenda, pacientes e anexos")
+Rel(paciente, app_paciente, "Usa")
+Rel(app_paciente, horalis, "Consulta horários, marca, reagenda e cancela")
+Rel(horalis, whatsapp, "Envia lembretes a quem aceitou")
+Rel(horalis, twilio, "Envia lembretes por SMS")
+Rel(whatsapp, paciente, "Entrega o lembrete")
+Rel(twilio, paciente, "Entrega o lembrete")
+Rel(horalis, sentry, "Envia erros")
+
+SHOW_LEGEND()
+@enduml
